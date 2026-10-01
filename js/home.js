@@ -35,6 +35,9 @@ const diffPills = document.getElementById("diffPills");
 function renderSelections() {
   seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.id === tier));
   diffPills.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.band === band));
+  const L = LEVELS.find(l => l.id === tier);
+  document.getElementById("levelDesc").textContent = `${L.label} — ${L.plain}.`;
+  document.getElementById("toughSummary").textContent = `Toughness: ${band}`;
   document.getElementById("techList").innerHTML = TECHS.map(t =>
     `<li class="${t.tier <= tier ? "" : "off"}"><span class="tt-name">${t.name}${infoDot(t)}</span><span class="tt-plain">${t.plain}</span></li>`).join("");
 }

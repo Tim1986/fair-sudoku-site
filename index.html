@@ -45,17 +45,24 @@
     </a>
 
     <div class="panel">
-      <h2>Practice</h2>
-      <p class="sub">Pick how deep the logic goes, and how tough a puzzle you want.</p>
+      <h2>Your level</h2>
+      <p class="sub">How deep the logic goes — for the daily and practice alike. Puzzles never need anything deeper than your level.</p>
       <div class="seg" id="levelSeg"></div>
-      <div class="diff-row home-diff">
-        <span class="diff-label">Difficulty</span>
-        <div class="diff-pills" id="diffPills"></div>
-      </div>
-      <a class="btn primary cta-practice" href="play.html?mode=free">Play a practice puzzle →</a>
+      <p class="level-desc" id="levelDesc"></p>
       <details class="more-details">
         <summary>What logic does each level use?</summary>
         <ul class="techs" id="techList"></ul>
+      </details>
+    </div>
+
+    <div class="panel">
+      <h2>Practice</h2>
+      <p class="sub">Endless certified puzzles at your level.</p>
+      <a class="btn primary cta-practice" href="play.html?mode=free">Play a practice puzzle →</a>
+      <details class="more-details">
+        <summary id="toughSummary">Toughness: Any</summary>
+        <div class="diff-pills tough-pills" id="diffPills"></div>
+        <p class="sub tough-note">How much of a workout you want within your level — from quick wins to long hauls.</p>
       </details>
     </div>
 
