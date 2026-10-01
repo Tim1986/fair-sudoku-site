@@ -1,16 +1,21 @@
 "use strict";
-/* Fair Sudoku UI: board, pad, pencil marks, daily/practice modes,
-   ceiling selector, certificate, proof ladder, share card. */
+/* The play page: nothing but the puzzle. Board, pad, notes, Prove it, and the
+   proof output — which scrolls inside its own area while the board stays put.
+   Mode comes from ?mode=daily|free; level/difficulty come from the home page's
+   saved choices (fs-tier / fs-band). Everything explanatory lives on home. */
 
-let tier = 2;
-let mode = "daily"; // "daily" | "free"
+const params = new URLSearchParams(location.search);
+let mode = params.get("mode") === "free" ? "free" : "daily";
+let tier = (() => { try { const t = +localStorage.getItem("fs-tier"); return t >= 1 && t <= 4 ? t : 2; } catch (_) { return 2; } })();
+let practiceBand = (() => { try { return localStorage.getItem("fs-band") || "Any"; } catch (_) { return "Any"; } })();
+
 let puzzle = [], solution = [], givens = [], entries = [], certTrace = [];
-let notes = [];      // Set of pencil-mark digits per cell
+let notes = [];
 let notesMode = false;
-let proofsAsked = 0; // proofs built this puzzle (for the share card)
+let proofsAsked = 0;
 let selected = -1;
-let proof = null; // {stage, ladder:{elims, place}} | {stage, error:[cells]} | {stage, stuck:true}
-let history = [], future = []; // snapshots of {entries, notes} for undo/redo
+let proof = null;
+let history = [], future = [];
 
 const grid = document.getElementById("grid"), pad = document.getElementById("pad");
 const cells = [];
@@ -51,15 +56,7 @@ eb.innerHTML = `<span>⌫</span><span class="rem">erase</span>`;
 eb.addEventListener("click", () => enter(0));
 pad.appendChild(eb);
 
-const seg = document.getElementById("levelSeg");
-LEVELS.forEach(L => {
-  const b = document.createElement("button"); b.textContent = L.label; b.dataset.id = L.id;
-  b.addEventListener("click", () => { tier = L.id; newPuzzle(mode); });
-  seg.appendChild(b);
-});
-
 function announce(msg) { const el = document.getElementById("srStatus"); if (el) el.textContent = msg; }
-
 function board() { const b = puzzle.slice(); for (let i = 0; i < 81; i++) if (entries[i]) b[i] = entries[i]; return b; }
 function select(i) { selected = i; render(); cells[i].focus({ preventScroll: true }); }
 
@@ -71,9 +68,6 @@ function toggleNotes() {
 }
 document.getElementById("notesBtn").addEventListener("click", toggleNotes);
 
-/* Auto-candidate mode: pencil marks are derived from the board and kept live
-   as you place/erase, so no manual bookkeeping. Your manual notes are preserved
-   (hidden while auto is on) and return when you switch it off. */
 let autoCandidates = (() => { try { return localStorage.getItem("fs-autocand") === "1"; } catch (_) { return false; } })();
 function setAutoCandidates(on) {
   autoCandidates = on;
@@ -82,7 +76,7 @@ function setAutoCandidates(on) {
   b.classList.toggle("on", on);
   b.setAttribute("aria-pressed", String(on));
   const nb = document.getElementById("notesBtn");
-  nb.disabled = on; // manual notes are derived while auto is on
+  nb.disabled = on;
   if (on && notesMode) toggleNotes();
   render();
 }
@@ -203,6 +197,7 @@ proveBtn.addEventListener("click", () => {
   else if (proof.stage < 3 && !proof.error && !proof.stuck) proof.stage++;
   render();
   announceProof();
+  document.getElementById("proofArea").scrollTop = 0;
 });
 function announceProof() {
   if (!proof) return;
@@ -212,6 +207,10 @@ function announceProof() {
   if (proof.stage === 1) announce(`Proof stage 1 of 3: the next provable cell is row ${R(pl.cell) + 1}, column ${C(pl.cell) + 1}.`);
   else if (proof.stage === 2) announce("Proof stage 2 of 3: the evidence cells are highlighted.");
   else announce(`Proof stage 3 of 3. ${pl.why}`);
+}
+
+function infoDot(t) {
+  return `<button class="info-dot" type="button" data-tech-info="${t.id}" aria-label="What is ${t.name}? See it on an example board">i</button>`;
 }
 
 function renderProof() {
@@ -236,7 +235,7 @@ function renderProof() {
   if (proof.stuck) {
     stageLabel.textContent = "Board complete?";
     stages[2].classList.add("show");
-    stages[2].textContent = "No further placements are needed — the remaining cells are forced. If the board isn’t full, this is a bug worth reporting.";
+    stages[2].textContent = "No further placements are needed — the remaining cells are forced.";
     return;
   }
   stages[2].classList.remove("err");
@@ -267,39 +266,24 @@ function renderProof() {
   }
 }
 
-/* ---------- certificate ---------- */
-function infoDot(t) {
-  return `<button class="info-dot" type="button" data-tech-info="${t.id}" aria-label="What is ${t.name}? See it on an example board">i</button>`;
-}
-function renderCert() {
-  const table = document.getElementById("certTable");
-  const counts = {}; certTrace.forEach(s => counts[s.tech] = (counts[s.tech] || 0) + 1);
-  table.innerHTML = TECHS.filter(t => t.tier <= tier).map(t =>
-    `<tr><td><span class="tt-name">${t.name}${infoDot(t)}</span><span class="tt-plain">${t.plain}</span></td><td>${counts[t.id] || 0}</td></tr>`).join("");
+/* ---------- top chip ---------- */
+function renderChip() {
   const L = LEVELS.find(L => L.id === tier);
-  const band = difficultyBand(difficultyScore(certTrace), tier);
-  document.getElementById("certStamp").textContent =
-    `Verified before you saw it: ${certTrace.length} logical steps · ${band} for this level.`;
-  document.getElementById("contractText").textContent =
-    `This puzzle is certified: solvable start to finish with ${L.plain} — no guessing, ever. Stuck? Ask for the proof.`;
-  const list = document.getElementById("techList");
-  list.innerHTML = TECHS.map(t =>
-    `<li class="${t.tier <= tier ? "" : "off"}"><span class="tt-name">${t.name}${infoDot(t)}</span><span class="tt-plain">${t.plain}</span></li>`).join("");
-  seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.id === tier));
-  const chip = document.getElementById("modeChip");
-  if (mode === "daily") { chip.textContent = `Daily #${dailyNumber()} · ${dailyDateStr()}`; chip.classList.remove("free"); }
-  else { chip.textContent = "Practice"; chip.classList.add("free"); }
+  const band = certTrace.length ? difficultyBand(difficultyScore(certTrace), tier) : "";
+  document.getElementById("playChip").textContent =
+    (mode === "daily" ? `Daily #${dailyNumber()}` : "Practice") + ` · ${L.label}` + (band ? ` · ${band}` : "");
 }
 
 function checkDone() {
   const bd = board();
   const done = bd.every((v, i) => v === solution[i]);
-  const panel = document.getElementById("qedPanel");
-  panel.classList.toggle("show", done);
+  document.getElementById("qedPanel").classList.toggle("show", done);
+  document.getElementById("proofPanel").hidden = done || !proof;
   if (done) {
     document.getElementById("qedText").textContent =
       `Solved with pure logic — ${proofsAsked === 0 ? "no proofs needed" : proofsAsked + " proof" + (proofsAsked > 1 ? "s" : "") + " asked"}, 0 guesses.`;
     document.getElementById("shareBtn").hidden = (mode !== "daily");
+    document.getElementById("againBtn").hidden = (mode !== "free");
     recordDailyResult();
     announce("Solved with pure logic. Not a single guess.");
   }
@@ -318,7 +302,6 @@ function shareText() {
   if (st.current >= 2) lines.push(`🔥 ${st.current}-day streak`);
   return lines.join("\n");
 }
-/* Draw a branded 1080×1080 result card on a canvas. */
 async function makeShareCanvas() {
   const S = 1080, cv = document.createElement("canvas");
   cv.width = S; cv.height = S;
@@ -328,70 +311,54 @@ async function makeShareCanvas() {
   const band = difficultyBand(difficultyScore(certTrace), tier);
   const TEAL = "#0E7C66", DEEP = "#0A4F42", GOLD = "#D9A441", CREAM = "#F5F7F4", SOFT = "#B9D8CE";
   try { await Promise.all([document.fonts.load("italic 600 84px Newsreader"), document.fonts.load("600 34px 'Instrument Sans'")]); } catch (_) {}
-
   const grad = g.createLinearGradient(0, 0, 0, S);
   grad.addColorStop(0, TEAL); grad.addColorStop(1, DEEP);
   g.fillStyle = grad; g.fillRect(0, 0, S, S);
-
   g.textAlign = "center"; g.textBaseline = "middle";
   g.fillStyle = SOFT; g.font = "600 30px 'Instrument Sans', sans-serif";
-  g.save(); g.translate(S / 2, 150);
-  g.fillText("F A I R   S U D O K U", 0, 0); g.restore();
-
+  g.fillText("F A I R   S U D O K U", S / 2, 150);
   g.fillStyle = CREAM; g.font = "italic 600 96px Newsreader, serif";
   g.fillText(`Daily #${dailyNumber()}`, S / 2, 300);
   g.fillStyle = SOFT; g.font = "400 34px 'Instrument Sans', sans-serif";
   g.fillText(dailyDateStr(), S / 2, 372);
-
-  // gold check
   g.strokeStyle = GOLD; g.lineWidth = 26; g.lineCap = "round"; g.lineJoin = "round";
   g.beginPath(); g.moveTo(S / 2 - 96, 500); g.lineTo(S / 2 - 26, 566); g.lineTo(S / 2 + 104, 452); g.stroke();
-
   g.fillStyle = CREAM; g.font = "italic 600 64px Newsreader, serif";
   g.fillText("Solved by pure logic", S / 2, 662);
-
   g.fillStyle = GOLD; g.font = "600 40px 'Instrument Sans', sans-serif";
   const proofs = proofsAsked === 0 ? "no proofs asked" : `${proofsAsked} proof${proofsAsked > 1 ? "s" : ""} asked`;
   g.fillText(`0 guesses  ·  ${proofs}`, S / 2, 748);
   g.fillStyle = SOFT; g.font = "400 34px 'Instrument Sans', sans-serif";
   g.fillText(`${L.label} level  ·  ${band}`, S / 2, 806);
-
   if (st.current >= 2) {
     g.fillStyle = CREAM; g.font = "600 44px 'Instrument Sans', sans-serif";
     g.fillText(`🔥 ${st.current}-day streak`, S / 2, 900);
   }
-
   g.fillStyle = SOFT; g.font = "600 32px 'Instrument Sans', sans-serif";
   g.fillText("fairsudoku.com", S / 2, 1000);
   return cv;
 }
-
 function flashBtn(btn, msg) { btn.textContent = msg; setTimeout(() => { btn.textContent = "Share result"; }, 1800); }
-
 document.getElementById("shareBtn").addEventListener("click", async e => {
   const btn = e.currentTarget, text = shareText();
   let blob = null;
   try { const cv = await makeShareCanvas(); blob = await new Promise(r => cv.toBlob(r, "image/png")); } catch (_) {}
-  // 1) native share sheet with the image (best on mobile)
   if (blob && navigator.canShare) {
     const file = new File([blob], "fair-sudoku.png", { type: "image/png" });
     if (navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], text }); return; } catch (err) { if (err && err.name === "AbortError") return; }
     }
   }
-  // 2) copy the image to the clipboard
   if (blob && navigator.clipboard && window.ClipboardItem) {
     try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); flashBtn(btn, "Image copied!"); return; } catch (_) {}
   }
-  // 3) download the image
   if (blob) {
     try { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `fair-sudoku-daily-${dailyNumber()}.png`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href); flashBtn(btn, "Image saved"); return; } catch (_) {}
   }
-  // 4) ultimate fallback: copy the text summary
   try { await navigator.clipboard.writeText(text); flashBtn(btn, "Copied!"); } catch (_) { flashBtn(btn, "Copy failed"); }
 });
 
-/* ---------- daily persistence (per date + tier, per browser) ---------- */
+/* ---------- daily persistence ---------- */
 function dailyKey() { return `fs-daily-${dailyDateStr()}-t${tier}`; }
 function saveDaily() {
   if (mode !== "daily") return;
@@ -406,8 +373,6 @@ function loadDaily() {
     const raw = localStorage.getItem(dailyKey());
     if (!raw) return false;
     const s = JSON.parse(raw);
-    // Validate everything before committing any of it, so a corrupt or
-    // old-format save can never leave the board in a half-loaded state.
     if (!Array.isArray(s.entries) || s.entries.length !== 81) return false;
     if (!Array.isArray(s.notes) || s.notes.length !== 81) return false;
     const loadedEntries = s.entries.map(v => Number(v) || 0);
@@ -419,7 +384,7 @@ function loadDaily() {
   } catch (_) { return false; }
 }
 
-/* ---------- techniques learned ---------- */
+/* ---------- techniques learned (recorded here, displayed on home) ---------- */
 let techsLearned = (() => { try { return new Set(JSON.parse(localStorage.getItem("fs-techs") || "[]")); } catch (_) { return new Set(); } })();
 function learnTech(id) {
   if (!id || techsLearned.has(id)) return;
@@ -427,18 +392,9 @@ function learnTech(id) {
   try { localStorage.setItem("fs-techs", JSON.stringify([...techsLearned])); } catch (_) {}
   const t = TECHS.find(x => x.id === id);
   if (t) announce(`New technique learned: ${t.name}.`);
-  renderTechMet();
-}
-function renderTechMet() {
-  const el = document.getElementById("techMet");
-  if (!el) return;
-  const n = TECHS.filter(t => techsLearned.has(t.id)).length;
-  const newest = [...techsLearned].map(id => TECHS.find(t => t.id === id)).filter(Boolean).slice(-1)[0];
-  el.innerHTML = `<span class="tm-count">${n} of ${TECHS.length}</span> techniques met` +
-    (newest ? ` · latest: <strong>${newest.name}</strong>${infoDot(newest)}` : "");
 }
 
-/* ---------- stats & streaks ---------- */
+/* ---------- stats (recorded here, displayed on home) ---------- */
 function loadStats() {
   try { return JSON.parse(localStorage.getItem("fs-stats")) || { results: {} }; }
   catch (_) { return { results: {} }; }
@@ -446,10 +402,9 @@ function loadStats() {
 function recordDailyResult() {
   if (mode !== "daily") return;
   const s = loadStats();
-  if (s.results[dailyDateStr()]) return; // first completion of the day counts
+  if (s.results[dailyDateStr()]) return;
   s.results[dailyDateStr()] = { tier, proofsAsked };
   try { localStorage.setItem("fs-stats", JSON.stringify(s)); } catch (_) {}
-  renderStats();
 }
 function streaks() {
   const s = loadStats();
@@ -464,26 +419,16 @@ function streaks() {
   for (let t = todayUTC(); ; t -= 86400000) {
     const d = new Date(t).toISOString().slice(0, 10);
     if (s.results[d]) current++;
-    else if (t === todayUTC()) continue; // today not solved yet doesn't break the streak
+    else if (t === todayUTC()) continue;
     else break;
   }
   const all = Object.values(s.results);
   return { current, best, solved: all.length, flawless: all.filter(r => !r.proofsAsked).length };
 }
-function renderStats() {
-  const st = streaks();
-  document.getElementById("statsRow").innerHTML = [
-    [st.current, "day streak"], [st.best, "best streak"],
-    [st.solved, "dailies solved"], [st.flawless, "flawless"],
-  ].map(([n, l]) => `<div class="stat"><div class="stat-n">${n}</div><div class="stat-l">${l}</div></div>`).join("");
-}
 
-/* ---------- puzzle bank (practice mode) ---------- */
+/* ---------- puzzle source ---------- */
 let bank = null, bankLoad = null;
 let usedPuzzles = (() => { try { return new Set(JSON.parse(localStorage.getItem("fs-used") || "[]")); } catch (_) { return new Set(); } })();
-let practiceBand = "Any";
-const BANDS = ["Any", "Gentle", "Steady", "Tough"];
-
 function loadBank() {
   if (bankLoad) return bankLoad;
   bankLoad = fetch("puzzles/bank.json").then(r => r.ok ? r.json() : null).catch(() => null).then(b => { bank = b; return b; });
@@ -498,34 +443,15 @@ function pickFromBank(t, band) {
   if (band && band !== "Any") pool = pool.filter(p => p.band === band);
   if (!pool.length) return null;
   const fresh = pool.filter(p => !usedPuzzles.has(p.p));
-  const choose = fresh.length ? fresh : pool; // recycle once exhausted
+  const choose = fresh.length ? fresh : pool;
   const pz = choose[Math.floor(Math.random() * choose.length)];
   usedPuzzles.add(pz.p); saveUsed();
   return { puzzle: [...pz.p].map(Number), solution: [...pz.s].map(Number) };
 }
 
-const diffPills = document.getElementById("diffPills");
-BANDS.forEach(b => {
-  const el = document.createElement("button");
-  el.className = "diff-pill"; el.textContent = b; el.dataset.band = b;
-  el.addEventListener("click", () => { practiceBand = b; updateDiffPills(); newPuzzle("free"); });
-  diffPills.appendChild(el);
-});
-function updateDiffPills() {
-  diffPills.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.band === practiceBand));
-}
-function togglePracticeControls() {
-  document.getElementById("diffRow").hidden = (mode !== "free");
-  updateDiffPills();
-}
-
-let genToken = 0; // guards against stale results when ceilings are switched quickly
-async function newPuzzle(nextMode) {
-  if (nextMode === "free" && !requirePremium("Unlimited practice puzzles")) return;
-  mode = nextMode;
-  document.getElementById("dailyBtn").classList.toggle("on", mode === "daily");
-  togglePracticeControls();
-
+let genToken = 0;
+async function newPuzzle() {
+  if (mode === "free" && !requirePremium("Unlimited practice puzzles")) { location.href = "index.html"; return; }
   const myToken = ++genToken;
   const reqTier = tier;
   grid.classList.add("loading");
@@ -535,14 +461,12 @@ async function newPuzzle(nextMode) {
   } else {
     await loadBank();
     if (myToken !== genToken) return;
-    g = pickFromBank(reqTier, practiceBand) || await generateAsync(reqTier); // fallback if bank missing
+    g = pickFromBank(reqTier, practiceBand) || await generateAsync(reqTier);
   }
-  // A newer request superseded this one (user switched ceilings/mode) — drop it.
   if (myToken !== genToken) return;
   grid.classList.remove("loading");
 
   puzzle = g.puzzle; solution = g.solution;
-  // Recompute the trace so the certificate + difficulty work for banked puzzles too.
   certTrace = solveHuman(puzzle, reqTier).steps;
   givens = puzzle.map(v => !!v);
   entries = new Array(81).fill(0);
@@ -551,21 +475,20 @@ async function newPuzzle(nextMode) {
   selected = -1; proof = null;
   history = []; future = []; updateUndoButtons();
   if (mode === "daily") loadDaily();
-  renderCert(); render(); checkDone();
+  renderChip(); render(); checkDone();
   const L = LEVELS.find(l => l.id === reqTier);
   const band = difficultyBand(difficultyScore(certTrace), reqTier);
   announce(`${mode === "daily" ? "Daily puzzle" : "Practice puzzle"} loaded. ${L.label} level, ${band}.`);
 }
-document.getElementById("dailyBtn").addEventListener("click", () => newPuzzle("daily"));
-document.getElementById("newBtn").addEventListener("click", () => newPuzzle("free"));
-document.getElementById("qedNew").addEventListener("click", () => newPuzzle("free"));
-renderStats();
-renderTechMet();
-// Reflect the saved auto-candidate preference on the controls (newPuzzle renders the board).
+document.getElementById("againBtn").addEventListener("click", () => {
+  document.getElementById("qedPanel").classList.remove("show");
+  newPuzzle();
+});
+
 (() => {
   const b = document.getElementById("autoCandBtn");
   b.classList.toggle("on", autoCandidates);
   b.setAttribute("aria-pressed", String(autoCandidates));
   document.getElementById("notesBtn").disabled = autoCandidates;
 })();
-newPuzzle("daily");
+newPuzzle();

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fair Sudoku</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0E7C66">
+<script>try{var t=localStorage.getItem('fs-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="play">
+  <div id="srStatus" class="sr-only" role="status" aria-live="polite"></div>
+
+  <div class="play-top">
+    <a class="play-home" href="index.html" aria-label="Back to home">‹ Home</a>
+    <div class="play-chip" id="playChip">—</div>
+    <div class="play-top-right">
+      <button class="icon-btn" id="undoBtn" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo" disabled>↶</button>
+      <button class="icon-btn" id="redoBtn" title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo" disabled>↷</button>
+    </div>
+  </div>
+
+  <div class="play-main">
+    <div class="play-board-col">
+      <div class="grid" id="grid" role="grid" aria-label="Sudoku board"></div>
+      <div class="pad" id="pad"></div>
+      <div class="board-actions play-actions">
+        <button class="btn amber" id="proveBtn">Prove it</button>
+        <button class="btn" id="notesBtn" aria-pressed="false">Notes</button>
+        <button class="btn" id="autoCandBtn" aria-pressed="false" title="Pencil marks fill and update automatically">Auto marks</button>
+      </div>
+    </div>
+
+    <div class="proof-area" id="proofArea" tabindex="0" aria-label="Proof">
+      <div class="proof" id="proofPanel" hidden>
+        <div class="ladder-label" id="stageLabel">No proof requested</div>
+        <div class="stage" id="stage1">The pulsing cell is the next square provable by pure logic. Try it yourself before going further.</div>
+        <div class="stage" id="stage2">The outlined cells are the evidence — the placements that force the conclusion. The tinted region is the house the logic lives in.</div>
+        <div class="stage" id="stage3"></div>
+        <div class="proof-actions" id="proofActions"></div>
+      </div>
+      <div class="qed play-qed" id="qedPanel">
+        <div class="big">Q.E.D.</div>
+        <p id="qedText"></p>
+        <div class="qed-actions">
+          <button class="btn primary" id="shareBtn">Share result</button>
+          <button class="btn" id="againBtn" hidden>Another puzzle</button>
+          <a class="btn" href="index.html">Home</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script src="js/theme.js"></script>
+<script src="js/premium.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/async-engine.js"></script>
+<script src="js/play.js"></script>
+<script src="js/demos.js"></script>
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});</script>
+</body>
+</html>

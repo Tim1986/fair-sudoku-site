@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fairness Checker — Fair Sudoku</title>
 <meta name="description" content="Paste any Sudoku and get a verdict: solvable by humane logic, or requires guessing — and exactly where the logic runs out.">
 <meta name="theme-color" content="#0E7C66">
@@ -72,6 +72,6 @@
 <script src="js/premium.js"></script>
 <script src="js/checker.js"></script>
 <script src="js/demos.js"></script>
-<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");</script>
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});</script>
 </body>
 </html>

@@ -14,7 +14,7 @@
     { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Today's daily", "short_name": "Daily", "url": "./index.html" },
+    { "name": "Today's daily", "short_name": "Daily", "url": "./play.html?mode=daily" },
     { "name": "The Fairness Checker", "short_name": "Checker", "url": "./checker.html" }
   ]
 }

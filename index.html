@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fair Sudoku</title>
 <meta name="description" content="Sudoku that never makes you guess. Every puzzle is certified solvable by pure step-by-step logic at your level. No ads. Ever.">
 <meta name="theme-color" content="#0E7C66">
@@ -20,12 +20,11 @@
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-<div class="wrap">
+<div class="wrap home-wrap">
   <header>
     <h1>Fair Sudoku</h1>
     <div class="tagline">Sudoku that never makes you guess. And no ads — ever.</div>
     <div class="header-links">
-      <a href="checker.html">The Fairness Checker →</a>
       <button id="installBtn" class="btn slim install-btn" type="button" hidden>Install app</button>
       <button id="themeToggle" class="theme-toggle" type="button" aria-label="Theme">🖥️</button>
     </div>
@@ -33,81 +32,56 @@
 
   <div class="contract-banner">
     <span class="seal">The contract —</span>
-    <span id="contractText">This puzzle is certified solvable using your allowed techniques only. If you’re ever stuck, don’t guess: demand the proof.</span>
+    <span>Every puzzle is certified: solvable start to finish by step-by-step logic at your level — no guessing, ever. Stuck? Ask for the proof.</span>
   </div>
 
-  <div id="srStatus" class="sr-only" role="status" aria-live="polite"></div>
-
-  <main>
-    <div class="board-col">
-      <div class="mode-row">
-        <div class="mode-chip" id="modeChip">Daily #1</div>
-        <div class="mode-switch">
-          <button class="btn slim" id="dailyBtn">Today’s daily</button>
-          <button class="btn slim" id="newBtn">Practice puzzle</button>
-        </div>
+  <main class="home-main">
+    <a class="panel cta-card" href="play.html?mode=daily">
+      <div>
+        <h2 id="dailyTitle">Today’s daily</h2>
+        <p class="sub" id="dailyStatus">Loading today’s puzzle…</p>
       </div>
-      <div class="diff-row" id="diffRow" hidden>
+      <span class="cta-go">Play →</span>
+    </a>
+
+    <div class="panel">
+      <h2>Practice</h2>
+      <p class="sub">Pick how deep the logic goes, and how tough a puzzle you want.</p>
+      <div class="seg" id="levelSeg"></div>
+      <div class="diff-row home-diff">
         <span class="diff-label">Difficulty</span>
         <div class="diff-pills" id="diffPills"></div>
       </div>
-      <div class="grid" id="grid" role="grid" aria-label="Sudoku board"></div>
-      <div class="pad" id="pad"></div>
-      <div class="board-actions">
-        <button class="btn amber" id="proveBtn">Prove it</button>
-        <button class="btn" id="notesBtn" aria-pressed="false">Notes <span class="key-hint">N</span></button>
-        <button class="btn" id="autoCandBtn" aria-pressed="false" title="Auto-candidate mode: pencil marks fill and update automatically">Auto marks</button>
-        <button class="btn slim" id="undoBtn" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo" disabled>↶ Undo</button>
-        <button class="btn slim" id="redoBtn" title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo" disabled>↷ Redo</button>
-      </div>
-
-      <div class="panel proof board-proof" id="proofPanel" hidden>
-        <h2>The proof</h2>
-        <p class="sub">Three stages, spoiling only as much as you ask for. Stage 1 shows <em>where</em>; stage 2 shows the <em>evidence</em>; stage 3 shows the <em>reasoning</em>.</p>
-        <div class="ladder-label" id="stageLabel">No proof requested</div>
-        <div class="stage" id="stage1">The pulsing cell is the next square provable by pure logic. Try it yourself before going further.</div>
-        <div class="stage" id="stage2">The outlined cells are the evidence — the placements that force the conclusion. The tinted region is the house the logic lives in.</div>
-        <div class="stage" id="stage3"></div>
-        <div class="proof-actions" id="proofActions"></div>
-      </div>
+      <a class="btn primary cta-practice" href="play.html?mode=free">Play a practice puzzle →</a>
+      <details class="more-details">
+        <summary>What logic does each level use?</summary>
+        <ul class="techs" id="techList"></ul>
+      </details>
     </div>
 
-    <div class="rail">
-      <div class="panel">
-        <h2>Your level</h2>
-        <p class="sub">Every puzzle is guaranteed solvable at your level — it will never need anything deeper.</p>
-        <div class="seg" id="levelSeg"></div>
-        <details class="more-details">
-          <summary>What logic does each level use?</summary>
-          <ul class="techs" id="techList"></ul>
-        </details>
-      </div>
-
-      <div class="panel" id="statsPanel">
-        <h2>Your record</h2>
-        <div class="stats-row" id="statsRow"></div>
-        <div class="tech-met" id="techMet"></div>
-      </div>
-
-      <div class="panel cert" id="certPanel">
-        <h2>Certificate of fairness</h2>
-        <div class="stamp" id="certStamp"></div>
-        <div class="zero">Guesses required: 0</div>
-        <details class="more-details">
-          <summary>See the full logic breakdown</summary>
-          <table id="certTable"></table>
-        </details>
-      </div>
-
-      <div class="panel qed" id="qedPanel">
-        <div class="big">Q.E.D.</div>
-        <p id="qedText"></p>
-        <div class="qed-actions">
-          <button class="btn primary" id="shareBtn">Share result</button>
-          <button class="btn" id="qedNew">Practice puzzle</button>
-        </div>
-      </div>
+    <div class="panel" id="statsPanel">
+      <h2>Your record</h2>
+      <div class="stats-row" id="statsRow"></div>
+      <div class="tech-met" id="techMet"></div>
     </div>
+
+    <div class="panel cert" id="certPanel">
+      <h2>Certificate of fairness</h2>
+      <div class="stamp" id="certStamp">Checking today’s daily…</div>
+      <div class="zero">Guesses required: 0</div>
+      <details class="more-details">
+        <summary>See the full logic breakdown</summary>
+        <table id="certTable"></table>
+      </details>
+    </div>
+
+    <a class="panel cta-card" href="checker.html">
+      <div>
+        <h2>The Fairness Checker</h2>
+        <p class="sub">Put any puzzle on trial — including today’s NYT — and see whether it secretly requires guessing.</p>
+      </div>
+      <span class="cta-go">Open →</span>
+    </a>
   </main>
 
   <footer>Every Fair Sudoku puzzle is checked before you see it: it only ships if it can be solved, start to finish, with step-by-step logic at your level. The certificate above is that actual check — not a marketing claim. <button type="button" class="linkish" id="howItWorks">How it works</button></footer>
@@ -142,15 +116,13 @@
 </div>
 
 <script src="js/theme.js"></script>
-<script src="js/premium.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/async-engine.js"></script>
-<script src="js/app.js"></script>
+<script src="js/home.js"></script>
 <script src="js/onboarding.js"></script>
 <script src="js/demos.js"></script>
 <script>
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
-// PWA install affordance (Chrome/Edge/Android). Silently absent elsewhere.
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
 (function () {
   var deferred = null, btn = document.getElementById("installBtn");
   window.addEventListener("beforeinstallprompt", function (e) {

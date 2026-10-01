@@ -72,6 +72,14 @@ async function loadNYT() {
     if (res.ok) data = await res.json();
   } catch (_) {}
   if (!data) {
+    // Inside the native app (or local dev) the cron-generated feed isn't in the
+    // bundle — fall back to the live site's copy.
+    try {
+      const res = await fetch("https://fairsudoku.com/data/nyt-today.json", { cache: "no-store" });
+      if (res.ok) data = await res.json();
+    } catch (_) {}
+  }
+  if (!data) {
     document.getElementById("nytSub").innerHTML =
       `No NYT feed found. Fetch today’s puzzles with <span class="mono">node tools/nyt-check.mjs</span>
        (writes <span class="mono">data/nyt-today.json</span>; run it from a daily job in production).`;
