@@ -53,9 +53,14 @@ async function renderDailyStatus() {
   const status = document.getElementById("dailyStatus");
   const solvedToday = !!loadStats().results[dailyDateStr()];
   status.textContent = solvedToday ? `Solved ✓ · ${L.label} level` : `${L.label} level · checking…`;
-  const g = await dailyGenerateAsync(tier);
-  const trace = solveHuman(g.puzzle, tier).steps;
-  const bandToday = difficultyBand(difficultyScore(trace), tier);
+  let p = null;
+  try {
+    const r = await fetch("puzzles/dailies.json");
+    if (r.ok) { const tbl = await r.json(); const e = tbl.dailies && tbl.dailies[`${dailyNumber()}-${tier}`]; if (e) p = [...e.p].map(Number); }
+  } catch (_) {}
+  if (!p) p = (await dailyGenerateAsync(tier)).puzzle;
+  const trace = solveHuman(p, tier).steps;
+  const bandToday = bandOf(trace, tier);
   status.textContent = (solvedToday ? "Solved ✓ · " : "") + `${L.label} level · ${bandToday} today`;
   document.getElementById("certStamp").textContent =
     `Today’s daily, verified before you see it: ${trace.length} logical steps · ${bandToday} for this level.`;

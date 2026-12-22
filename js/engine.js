@@ -379,26 +379,76 @@ function fullGrid(rand) {
   fill(0); return board;
 }
 
-/* Certified generation: remove clues (symmetrically) only while the
-   human solver, capped at `tier`, still finishes the puzzle. Retries a few
-   times to find a puzzle that actually exercises the top allowed tier. */
-function generate(tier, rand = Math.random) {
-  for (let attempt = 0; attempt < 14; attempt++) {
-    const sol = fullGrid(rand); const puzzle = sol.slice();
-    const idxs = shuffle(Array.from({ length: 41 }, (_, i) => i), rand);
-    for (const i of idxs) {
-      const j = 80 - i, a = puzzle[i], b = puzzle[j];
-      if (!a) continue;
-      puzzle[i] = 0; if (j !== i) puzzle[j] = 0;
-      if (!solveHuman(puzzle, tier).solved) { puzzle[i] = a; if (j !== i) puzzle[j] = b; }
-    }
-    const trace = solveHuman(puzzle, tier);
-    if (!trace.solved) continue;
-    const usedTopTier = trace.steps.some(s => TECHS.find(t => t.id === s.tech).tier === tier);
-    if (tier === 1 || usedTopTier || attempt >= 9)
-      return { puzzle, solution: sol, trace: trace.steps };
+/* Carve a full grid down to a puzzle that stays solvable at `tier`.
+   First the symmetric pass, then up to `deepPasses` single-cell passes that
+   keep removing any given they can — driving toward near-minimal puzzles,
+   which is what forces real technique work instead of chains of singles. */
+function carve(sol, tier, rand, deepPasses) {
+  const puzzle = sol.slice();
+  const idxs = shuffle(Array.from({ length: 41 }, (_, i) => i), rand);
+  for (const i of idxs) {
+    const j = 80 - i, a = puzzle[i], b = puzzle[j];
+    if (!a) continue;
+    puzzle[i] = 0; if (j !== i) puzzle[j] = 0;
+    if (!solveHuman(puzzle, tier).solved) { puzzle[i] = a; if (j !== i) puzzle[j] = b; }
   }
-  const sol = fullGrid(rand); return { puzzle: sol.slice(), solution: sol, trace: [] };
+  for (let p = 0; p < deepPasses; p++) {
+    let removed = false;
+    for (const i of shuffle(Array.from({ length: 81 }, (_, k) => k), rand)) {
+      if (!puzzle[i]) continue;
+      const a = puzzle[i]; puzzle[i] = 0;
+      if (!solveHuman(puzzle, tier).solved) puzzle[i] = a; else removed = true;
+    }
+    if (!removed) break;
+  }
+  return puzzle;
+}
+
+/* How much the puzzle actually fights back: advanced-technique weight plus a
+   bonus for the longest drought between placements. Singles contribute nothing,
+   so a 50-singles puzzle with one X-Wing scores as easy as it feels. */
+function hardnessOf(steps) {
+  let h = 0, dry = 0, maxDry = 0;
+  for (const st of steps) {
+    const w = TECH_WEIGHT[st.tech] || 0;
+    if (w >= 8) h += w;
+    if (st.kind === "place") { maxDry = Math.max(maxDry, dry); dry = 0; } else dry++;
+  }
+  return h + maxDry * 10;
+}
+
+/* Carve by uniqueness only (ignores technique ceiling): removes every given
+   whose absence still leaves exactly one solution. This reaches near-minimal
+   puzzles, which is where genuinely hard ones live — the caller must then
+   GRADE the result (solveHuman per tier) and keep or discard it. Used by the
+   offline mining pipeline (tools/build-puzzles.mjs), not during play. */
+function carveUnique(sol, rand) {
+  const puzzle = sol.slice();
+  for (const i of shuffle(Array.from({ length: 81 }, (_, k) => k), rand)) {
+    const a = puzzle[i]; puzzle[i] = 0;
+    if (countSolutions(puzzle, 2) !== 1) puzzle[i] = a;
+  }
+  return puzzle;
+}
+
+/* Certified generation. `effort` trades time for difficulty range:
+   0 = one shallow attempt (easy-biased, used by builders for gentle pools);
+   1 = default: light deep-carve, best of 2 (fast enough for on-device);
+   2 = builders: full deep-carve, best of 6 (genuinely hard output). */
+function generate(tier, rand = Math.random, effort = 1) {
+  const attempts = effort >= 2 ? 6 : (effort === 1 ? 2 : 1);
+  const deepPasses = effort >= 2 ? 4 : (effort === 1 ? 1 : 0);
+  let best = null;
+  for (let a = 0; a < attempts; a++) {
+    const sol = fullGrid(rand);
+    const puzzle = carve(sol, tier, rand, deepPasses);
+    const trace = solveHuman(puzzle, tier);
+    if (!trace.solved) continue; // defensive; carving preserves solvability
+    const h = hardnessOf(trace.steps);
+    if (!best || h > best.h) best = { puzzle, solution: sol, trace: trace.steps, h };
+  }
+  if (!best) { const sol = fullGrid(rand); return { puzzle: sol.slice(), solution: sol, trace: [] }; }
+  return { puzzle: best.puzzle, solution: best.solution, trace: best.trace };
 }
 
 /* ---------- Fairness Checker: verdicts on arbitrary puzzles ---------- */
@@ -471,13 +521,15 @@ const TECH_WEIGHT = { NS: 1, HS: 3, NP: 8, HP: 10, PP: 12, BL: 12, XW: 25, XY: 3
 function difficultyScore(steps) {
   return steps.reduce((s, st) => s + (TECH_WEIGHT[st.tech] || 0), 0);
 }
-// Tier-relative terciles (score cut-points), so "difficulty" means difficulty
-// *within the chosen ceiling* — a hard Singles puzzle and a hard Expert puzzle
-// each read as "Tough" for their level. Calibrated from the bank distribution.
-const DIFFICULTY_CUTS = { 1: [67, 78], 2: [86, 99], 3: [107, 127], 4: [131, 165] };
-function difficultyBand(score, tier) {
-  const [t33, t67] = DIFFICULTY_CUTS[tier] || DIFFICULTY_CUTS[4];
-  return score <= t33 ? "Gentle" : score <= t67 ? "Steady" : "Tough";
+// Tier-relative band cut-points on the COMPOSITE hardness score
+// (hardnessOf*100 + difficultyScore): advanced-technique demand dominates, raw
+// workload differentiates singles-only tiers. Calibrated by tools/build-puzzles.mjs
+// terciles — rebake these when the pipeline prints new ones.
+const BAND_CUTS = { 1: [77, 89], 2: [1904, 3714], 3: [5334, 8526], 4: [9554, 14592] };
+function bandOf(steps, tier) {
+  const v = hardnessOf(steps) * 100 + difficultyScore(steps);
+  const [t33, t67] = BAND_CUTS[tier] || BAND_CUTS[4];
+  return v <= t33 ? "Gentle" : v <= t67 ? "Steady" : "Tough";
 }
 
 /* Brute-force solver returning the first complete solution (or null).
@@ -536,6 +588,6 @@ if (typeof module !== "undefined" && module.exports) {
     initCands, findStep, applyStep, solveHuman,
     generate, dailyGenerate, dailyNumber, mulberry32,
     verdict, parsePuzzle, countSolutions, fullSolve,
-    difficultyScore, difficultyBand,
+    difficultyScore, bandOf, hardnessOf, carveUnique, fullGrid, BAND_CUTS,
   };
 }

@@ -95,7 +95,7 @@ main{display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:28px; align-it
 .board-actions{display:flex; gap:10px; justify-content:center; flex-wrap:wrap;}
 .btn{font-family:"Instrument Sans",sans-serif; font-size:.92rem; font-weight:600; padding:10px 18px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink); cursor:pointer;}
 .btn.primary{background:var(--accent); border-color:var(--accent); color:var(--bg);}
-.btn.amber{background:var(--amber); border-color:var(--amber); color:var(--bg);}
+.btn.amber{background:var(--amber); border-color:var(--amber); color:#241b05;}
 .btn:hover{filter:brightness(1.05)}
 .btn:disabled{opacity:.4; cursor:default; filter:none;}
 
@@ -148,7 +148,7 @@ main{display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:28px; align-it
 footer{margin-top:34px; color:var(--muted); font-size:.8rem; max-width:70ch; line-height:1.5;}
 
 /* ---------- home page ---------- */
-.home-main{display:flex; flex-direction:column; gap:16px; max-width:620px;}
+.home-main{display:flex; flex-direction:column; align-items:stretch; gap:16px; max-width:620px;}
 .cta-card{display:flex; align-items:center; justify-content:space-between; gap:14px; text-decoration:none; color:inherit; cursor:pointer;}
 .cta-card:hover{border-color:var(--accent);}
 .cta-card h2{margin-bottom:4px;}

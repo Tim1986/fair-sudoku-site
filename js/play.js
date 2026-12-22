@@ -269,9 +269,8 @@ function renderProof() {
 /* ---------- top chip ---------- */
 function renderChip() {
   const L = LEVELS.find(L => L.id === tier);
-  const band = certTrace.length ? difficultyBand(difficultyScore(certTrace), tier) : "";
   document.getElementById("playChip").textContent =
-    (mode === "daily" ? `Daily #${dailyNumber()}` : "Practice") + ` · ${L.label}` + (band ? ` · ${band}` : "");
+    (mode === "daily" ? `Daily #${dailyNumber()}` : "Practice") + ` · ${L.label}`;
 }
 
 function checkDone() {
@@ -308,7 +307,7 @@ async function makeShareCanvas() {
   const g = cv.getContext("2d");
   const L = LEVELS.find(L => L.id === tier);
   const st = streaks();
-  const band = difficultyBand(difficultyScore(certTrace), tier);
+  const band = bandOf(certTrace, tier);
   const TEAL = "#0E7C66", DEEP = "#0A4F42", GOLD = "#D9A441", CREAM = "#F5F7F4", SOFT = "#B9D8CE";
   try { await Promise.all([document.fonts.load("italic 600 84px Newsreader"), document.fonts.load("600 34px 'Instrument Sans'")]); } catch (_) {}
   const grad = g.createLinearGradient(0, 0, 0, S);
@@ -364,6 +363,7 @@ function saveDaily() {
   if (mode !== "daily") return;
   try {
     localStorage.setItem(dailyKey(), JSON.stringify({
+      pz: puzzle.join("").slice(0, 20),
       entries, notes: notes.map(s => [...s]), proofsAsked,
     }));
   } catch (_) {}
@@ -373,6 +373,7 @@ function loadDaily() {
     const raw = localStorage.getItem(dailyKey());
     if (!raw) return false;
     const s = JSON.parse(raw);
+    if (s.pz !== puzzle.join("").slice(0, 20)) return false; // saved for a different puzzle
     if (!Array.isArray(s.entries) || s.entries.length !== 81) return false;
     if (!Array.isArray(s.notes) || s.notes.length !== 81) return false;
     const loadedEntries = s.entries.map(v => Number(v) || 0);
@@ -449,6 +450,18 @@ function pickFromBank(t, band) {
   return { puzzle: [...pz.p].map(Number), solution: [...pz.s].map(Number) };
 }
 
+/* The daily comes from the precomputed calendar (mined hard, weekday-ramped);
+   live generation is only the fallback past the table's horizon. */
+let dailiesTable;
+async function loadDailies() {
+  if (dailiesTable !== undefined) return dailiesTable;
+  try {
+    const r = await fetch("puzzles/dailies.json");
+    dailiesTable = r.ok ? await r.json() : null;
+  } catch (_) { dailiesTable = null; }
+  return dailiesTable;
+}
+
 let genToken = 0;
 async function newPuzzle() {
   if (mode === "free" && !requirePremium("Unlimited practice puzzles")) { location.href = "index.html"; return; }
@@ -457,7 +470,11 @@ async function newPuzzle() {
   grid.classList.add("loading");
   let g;
   if (mode === "daily") {
-    g = await dailyGenerateAsync(reqTier);
+    const tbl = await loadDailies();
+    if (myToken !== genToken) return;
+    const ent = tbl && tbl.dailies && tbl.dailies[`${dailyNumber()}-${reqTier}`];
+    g = ent ? { puzzle: [...ent.p].map(Number), solution: [...ent.s].map(Number) }
+            : await dailyGenerateAsync(reqTier);
   } else {
     await loadBank();
     if (myToken !== genToken) return;
@@ -477,7 +494,7 @@ async function newPuzzle() {
   if (mode === "daily") loadDaily();
   renderChip(); render(); checkDone();
   const L = LEVELS.find(l => l.id === reqTier);
-  const band = difficultyBand(difficultyScore(certTrace), reqTier);
+  const band = bandOf(certTrace, reqTier);
   announce(`${mode === "daily" ? "Daily puzzle" : "Practice puzzle"} loaded. ${L.label} level, ${band}.`);
 }
 document.getElementById("againBtn").addEventListener("click", () => {
