@@ -91,6 +91,15 @@ function streaks() {
 }
 function renderStats() {
   const st = streaks();
+  if (st.solved === 0) {
+    // A fresh player shouldn't meet a wall of zeros: show the journal instead.
+    document.getElementById("statsRow").innerHTML =
+      `<div class="record-empty"><img src="icons/record-empty.png" alt="">` +
+      `<p>Your record starts with your first daily.</p></div>`;
+    document.getElementById("techMet").hidden = true;
+    return;
+  }
+  document.getElementById("techMet").hidden = false;
   document.getElementById("statsRow").innerHTML = [
     [st.current, "day streak"], [st.best, "best streak"],
     [st.solved, "dailies solved"], [st.flawless, "flawless"],

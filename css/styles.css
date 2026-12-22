@@ -302,3 +302,8 @@ textarea:focus-visible{outline:2px solid var(--focus); outline-offset:1px;}
 .tier-table tr.ok td:first-child{color:var(--accent);}
 .tier-table tr.fail td:first-child{color:var(--error);}
 .tier-table tr.ok td:nth-child(2){color:var(--ink); font-weight:600;}
+
+/* empty record state */
+.record-empty{grid-column:1 / -1; text-align:center;}
+.record-empty img{width:100%; max-width:300px; border-radius:10px; display:block; margin:2px auto 8px;}
+.record-empty p{color:var(--muted); font-size:.85rem; margin:0;}
