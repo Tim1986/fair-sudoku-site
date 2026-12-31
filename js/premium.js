@@ -1,7 +1,7 @@
 "use strict";
 /* The free/premium seam. Premium = unlimited practice puzzles at any ceiling
    + the paste-anything Fairness Checker. Free = today's daily with the full
-   toolkit (never crippled) + NYT verdicts.
+   toolkit (never crippled).
    During beta everything is unlocked; flip BETA_UNLOCK when payments land. */
 const BETA_UNLOCK = true;
 

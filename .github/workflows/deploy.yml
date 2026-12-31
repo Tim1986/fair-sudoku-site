@@ -1,9 +1,9 @@
-name: Deploy site + daily NYT check
+name: Deploy site
 on:
   push:
     branches: [main]
   schedule:
-    - cron: "20 4 * * *"   # daily, after NYT's puzzle rollover
+    - cron: "20 4 * * *"   # daily keepalive (NYT fetch paused pending legal review; restore from branch nyt-checker-paused-restore-point)
   workflow_dispatch:
 
 permissions:
@@ -25,12 +25,6 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Fetch today's NYT puzzles
-        run: node tools/nyt-check.mjs
-        continue-on-error: true
       - name: Keepalive (GitHub disables crons after 60 idle days)
         if: github.event_name == 'schedule'
         continue-on-error: true

@@ -1,5 +1,5 @@
 "use strict";
-/* Fairness Checker page: NYT auto-verdicts + paste-anything trial. */
+/* Fairness Checker page: paste-anything trial. (Automatic newspaper verdicts paused pending legal review; restore from branch nyt-checker-paused-restore-point.) */
 
 function verdictSummary(v) {
   if (!v.valid) return { fair: false, head: "Invalid puzzle", detail: `Not a proper Sudoku: ${v.reason}.` };
@@ -62,46 +62,3 @@ function showVerdict(v) {
   panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-/* ---------- NYT auto-check ---------- */
-const NYT_LEVELS = ["easy", "medium", "hard"];
-async function loadNYT() {
-  const cardsEl = document.getElementById("nytCards");
-  let data = null;
-  try {
-    const res = await fetch("data/nyt-today.json", { cache: "no-store" });
-    if (res.ok) data = await res.json();
-  } catch (_) {}
-  if (!data) {
-    // Inside the native app (or local dev) the cron-generated feed isn't in the
-    // bundle — fall back to the live site's copy.
-    try {
-      const res = await fetch("https://fairsudoku.com/data/nyt-today.json", { cache: "no-store" });
-      if (res.ok) data = await res.json();
-    } catch (_) {}
-  }
-  if (!data) {
-    document.getElementById("nytSub").innerHTML =
-      `No NYT feed found. Fetch today’s puzzles with <span class="mono">node tools/nyt-check.mjs</span>
-       (writes <span class="mono">data/nyt-today.json</span>; run it from a daily job in production).`;
-    return;
-  }
-  document.getElementById("nytSub").textContent =
-    `Verdicts for The New York Times’ Sudoku of ${data.displayDate || data.date} — computed by the Fair Sudoku engine, not the NYT.`;
-  cardsEl.innerHTML = "";
-  for (const lv of NYT_LEVELS) {
-    const p = data.puzzles && data.puzzles[lv];
-    if (!p) continue;
-    const v = await verdictAsync(p);
-    const s = verdictSummary(v);
-    const card = document.createElement("button");
-    card.className = "nyt-card " + (s.fair ? "good" : "bad");
-    card.innerHTML = `<div class="nyt-tier">${lv}</div>
-      <div class="nyt-verdict">${s.fair ? "FAIR" : "UNFAIR"}</div>
-      <div class="nyt-detail">${s.fair
-        ? LEVELS.find(l => l.id === v.fairTier).label + " level"
-        : "stalls with " + v.stuck.remaining + " cells left"}</div>`;
-    card.addEventListener("click", () => showVerdict(v));
-    cardsEl.appendChild(card);
-  }
-}
-loadNYT();
